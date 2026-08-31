@@ -2,7 +2,10 @@
 
 **A GUI for mouse & touchpad settings on [Omarchy](https://omarchy.org).**
 
-Omarchy has no settings panel for pointer devices — natural scroll, pointer
+I made this plugin for Omarchy. It's my first one, it's completely vibe coded,
+and it's basically just a graphical representation of the config file.
+
+Omarchy has no settings panel for pointer devices: natural scroll, pointer
 acceleration, scroll speed, tap-to-click and the rest live in a Lua file
 (`~/.config/hypr/input.lua`) that you edit by hand and reload. This project
 adds two ways to change them by clicking, and keeps the file in sync for you:
@@ -10,7 +13,7 @@ adds two ways to change them by clicking, and keeps the file in sync for you:
 | | |
 |---|---|
 | **Bar widget** | A mouse icon in the bar with a click-out popup of toggles and Slow/Medium/Fast chips, styled like the stock Bluetooth / Wi-Fi / audio panels. |
-| **Super-menu submenu** | The same controls under **Mouse & Touchpad** in the Omarchy menu — keyboard-driven, no pointer needed. |
+| **Super-menu submenu** | The same controls under **Mouse & Touchpad** in the Omarchy menu: keyboard-driven, no pointer needed. |
 | **`omarchy-input-tweak`** | The CLI both of the above call. Usable on its own in scripts and keybindings. |
 
 Every change **applies instantly** (`hyprctl keyword`) **and persists** across
@@ -52,7 +55,7 @@ Options:
 ./install.sh --no-widget     # skip the bar widget; menu + CLI only
 ```
 
-`install.sh` is **idempotent** — re-run it any time (e.g. after `git pull`).
+`install.sh` is **idempotent**; re-run it any time (e.g. after `git pull`).
 It:
 
 1. symlinks `bin/omarchy-input-tweak` into `~/.local/bin`;
@@ -60,8 +63,8 @@ It:
    between `>>> omarchy-input-menu` marker comments (re-run replaces just that
    block, nothing else in the file is touched);
 3. copies `plugin/` to `~/.config/omarchy/plugins/sean.input-tweaks/`, enables
-   it (`omarchy plugin enable sean.input-tweaks`), and — only if the QML
-   actually changed — restarts `omarchy-shell` so the new widget code loads;
+   it (`omarchy plugin enable sean.input-tweaks`), and (only if the QML
+   actually changed) restarts `omarchy-shell` so the new widget code loads;
 4. regenerates the managed block in `~/.config/hypr/input.lua` from saved state
    and runs `hyprctl reload`.
 
@@ -118,7 +121,7 @@ o.bind("SUPER + M", "Toggle mouse natural scroll",
 | `mouse.natural-scroll` | bool | `input:natural_scroll` | wheel scrolls "content follows fingers" |
 | `mouse.accel-profile` | enum | `input:accel_profile` | `adaptive` (default) or `flat` (no acceleration) |
 | `mouse.scroll-factor` | float | `input:scroll_factor` | wheel multiplier; widget presets 0.5 / 0.8 / 1.2 |
-| `mouse.sensitivity` | float | `input:sensitivity` | −1.0 … 1.0, `0` = default; widget presets −0.5 / 0 / 0.4 |
+| `mouse.sensitivity` | float | `input:sensitivity` | -1.0 to 1.0, `0` = default; widget presets -0.5 / 0 / 0.4 |
 | `touchpad.natural-scroll` | bool | `input:touchpad:natural_scroll` | independent of the mouse setting |
 | `touchpad.tap-to-click` | bool | `input:touchpad:tap-to-click` | |
 | `touchpad.clickfinger` | bool | `input:touchpad:clickfinger_behavior` | two-finger tap = right click (off = corner click) |
@@ -166,7 +169,7 @@ Rules that make this safe to drop into an existing config:
 ```
 bin/omarchy-input-tweak    the engine: apply live + persist. No UI, no deps beyond jq/hyprctl.
 menu/rows.jsonc            the Super-menu submenu (dotted-id rows for omarchy-menu.jsonc)
-plugin/                    the bar widget — an Omarchy shell plugin (id: sean.input-tweaks)
+plugin/                    the bar widget, an Omarchy shell plugin (id: sean.input-tweaks)
   manifest.json            plugin manifest (kind: bar-widget)
   Panel.qml                QML: a bar icon + popup, built on Omarchy's qs.Ui kit
 docs/popup.png             screenshot used above
@@ -178,7 +181,7 @@ LICENSE                    MIT
 
 **The widget holds no logic.** `plugin/Panel.qml` is a `bar-widget` built from
 Omarchy's `qs.Ui` components (`Panel`, `KeyboardPanel`, `Toggle`,
-`ButtonGroup`, `PanelSlider`). Every control runs `omarchy-input-tweak …` via a
+`ButtonGroup`, `PanelSlider`). Every control runs `omarchy-input-tweak ...` via a
 Quickshell `Process`; current state comes from parsing `omarchy-input-tweak
 json` on open and after each change. If you want to add a setting, add it to
 the CLI's key tables first, then add a row in the QML and (optionally)
@@ -217,7 +220,7 @@ omarchy-restart-shell
 ```
 
 If it is enabled but not visible, it may have landed in a section that is
-full or off-screen — `omarchy bar move sean.input-tweaks --section right`.
+full or off-screen: `omarchy bar move sean.input-tweaks --section right`.
 
 **Popup opens but the toggles do nothing.** The widget calls
 `omarchy-input-tweak` by name, so it must be on the shell's `PATH`
@@ -237,17 +240,17 @@ grep -rn 'natural_scroll\|accel_profile\|scroll_factor' ~/.config/hypr/
 ```
 
 **Widget shows stale options after an update.** You edited the QML but didn't
-restart the shell — `omarchy-restart-shell`.
+restart the shell: `omarchy-restart-shell`.
 
 **Start over.** `./uninstall.sh --purge` then `./install.sh`.
 
 ## Requirements
 
-- Omarchy 4.x — Hyprland with the `hl` Lua config layer, and `omarchy-shell`
+- Omarchy 4.x: Hyprland with the `hl` Lua config layer, and `omarchy-shell`
   (Quickshell) for the bar widget
 - `jq`, `hyprctl` (both ship with Omarchy)
 - `notify-send` is used for a small confirmation toast when present; optional
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE).
