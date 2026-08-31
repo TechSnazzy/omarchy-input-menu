@@ -1,0 +1,32 @@
+  // >>> omarchy-input-menu (managed by install.sh) >>>
+  // Mouse & Touchpad submenu. Each row applies live and persists to
+  // ~/.config/hypr/input.lua via `omarchy-input-tweak`.
+  "input": {"icon":"󰍽","label":"Mouse & Touchpad","aliases":["mouse","touchpad","pointer"],"when":"command -v omarchy-input-tweak"},
+
+  "input.mouse": {"icon":"󰍽","label":"Mouse"},
+  "input.mouse.natural-scroll": {"icon":"󰠳","label":"Natural Scroll","checked":"omarchy-input-tweak is mouse.natural-scroll true","action":"omarchy-input-tweak toggle mouse.natural-scroll"},
+  "input.mouse.accel": {"icon":"󰓅","label":"Acceleration"},
+  "input.mouse.accel.adaptive": {"icon":"󰓅","label":"Adaptive (default)","checked":"omarchy-input-tweak is mouse.accel-profile adaptive","action":"omarchy-input-tweak set mouse.accel-profile adaptive"},
+  "input.mouse.accel.flat": {"icon":"󰇘","label":"Flat (no acceleration)","checked":"omarchy-input-tweak is mouse.accel-profile flat","action":"omarchy-input-tweak set mouse.accel-profile flat"},
+  "input.mouse.speed": {"icon":"󱕒","label":"Scroll Speed"},
+  "input.mouse.speed.slow": {"icon":"󰾆","label":"Slow","checked":"omarchy-input-tweak is mouse.scroll-factor 0.5","action":"omarchy-input-tweak set mouse.scroll-factor 0.5"},
+  "input.mouse.speed.medium": {"icon":"󰾅","label":"Medium","checked":"omarchy-input-tweak is mouse.scroll-factor 0.8","action":"omarchy-input-tweak set mouse.scroll-factor 0.8"},
+  "input.mouse.speed.fast": {"icon":"󰓅","label":"Fast","checked":"omarchy-input-tweak is mouse.scroll-factor 1.2","action":"omarchy-input-tweak set mouse.scroll-factor 1.2"},
+  "input.mouse.sensitivity": {"icon":"󰍽","label":"Pointer Speed"},
+  "input.mouse.sensitivity.slow": {"icon":"󰾆","label":"Slow","checked":"omarchy-input-tweak is mouse.sensitivity -0.5","action":"omarchy-input-tweak set mouse.sensitivity -0.5"},
+  "input.mouse.sensitivity.normal": {"icon":"󰾅","label":"Normal","checked":"omarchy-input-tweak is mouse.sensitivity 0","action":"omarchy-input-tweak set mouse.sensitivity 0"},
+  "input.mouse.sensitivity.fast": {"icon":"󰓅","label":"Fast","checked":"omarchy-input-tweak is mouse.sensitivity 0.4","action":"omarchy-input-tweak set mouse.sensitivity 0.4"},
+
+  "input.touchpad": {"icon":"󰟸","label":"Touchpad","when":"omarchy-hw-touchpad"},
+  "input.touchpad.natural-scroll": {"icon":"󰠳","label":"Natural Scroll","checked":"omarchy-input-tweak is touchpad.natural-scroll true","action":"omarchy-input-tweak toggle touchpad.natural-scroll"},
+  "input.touchpad.tap-to-click": {"icon":"󰲒","label":"Tap to Click","checked":"omarchy-input-tweak is touchpad.tap-to-click true","action":"omarchy-input-tweak toggle touchpad.tap-to-click"},
+  "input.touchpad.clickfinger": {"icon":"󰙒","label":"Two-Finger Right Click","checked":"omarchy-input-tweak is touchpad.clickfinger true","action":"omarchy-input-tweak toggle touchpad.clickfinger"},
+  "input.touchpad.disable-while-typing": {"icon":"󰌌","label":"Disable While Typing","checked":"omarchy-input-tweak is touchpad.disable-while-typing true","action":"omarchy-input-tweak toggle touchpad.disable-while-typing"},
+  "input.touchpad.speed": {"icon":"󱕒","label":"Scroll Speed"},
+  "input.touchpad.speed.slow": {"icon":"󰾆","label":"Slow","checked":"omarchy-input-tweak is touchpad.scroll-factor 0.4","action":"omarchy-input-tweak set touchpad.scroll-factor 0.4"},
+  "input.touchpad.speed.medium": {"icon":"󰾅","label":"Medium","checked":"omarchy-input-tweak is touchpad.scroll-factor 0.6","action":"omarchy-input-tweak set touchpad.scroll-factor 0.6"},
+  "input.touchpad.speed.fast": {"icon":"󰓅","label":"Fast","checked":"omarchy-input-tweak is touchpad.scroll-factor 1.0","action":"omarchy-input-tweak set touchpad.scroll-factor 1.0"},
+  "input.touchpad.enabled": {"icon":"󰤳","label":"Toggle Touchpad On/Off","action":"omarchy-toggle-touchpad"},
+
+  "input.reset": {"icon":"󰦛","label":"Reset to Defaults","action":"omarchy-input-tweak reset --all"},
+  // <<< omarchy-input-menu (managed by install.sh) <<<

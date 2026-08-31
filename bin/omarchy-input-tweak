@@ -1,0 +1,332 @@
+#!/usr/bin/env bash
+#
+# omarchy-input-tweak — adjust Hyprland mouse/touchpad settings from the CLI or
+# the Omarchy menu, applying each change live and persisting it to
+# ~/.config/hypr/input.lua.
+#
+# How persistence works:
+#   * The live change is applied immediately with `hyprctl keyword`.
+#   * The desired value is recorded in a small state file (key=value).
+#   * A single managed `hl.config{}` block is regenerated inside input.lua,
+#     between marker comments. Everything outside the markers is left alone,
+#     so your hand-written overrides above the block still win for any key you
+#     never touch through this tool.
+#
+# Usage:
+#   omarchy-input-tweak get    <key>
+#   omarchy-input-tweak is     <key> <value>     # exit 0 if current == value
+#   omarchy-input-tweak set    <key> <value>
+#   omarchy-input-tweak toggle <key>             # booleans only
+#   omarchy-input-tweak cycle  <key>             # enums only (accel-profile)
+#   omarchy-input-tweak reset  <key> | --all
+#   omarchy-input-tweak list
+#   omarchy-input-tweak json                     # current state as JSON (bar widget)
+#   omarchy-input-tweak regen                    # rebuild the input.lua block
+#
+# Keys:
+#   mouse.natural-scroll            bool
+#   mouse.accel-profile            enum   adaptive | flat
+#   mouse.scroll-factor           float
+#   mouse.sensitivity             float   -1.0 .. 1.0
+#   touchpad.natural-scroll        bool
+#   touchpad.tap-to-click          bool
+#   touchpad.clickfinger           bool
+#   touchpad.disable-while-typing  bool
+#   touchpad.scroll-factor        float
+
+set -euo pipefail
+
+CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+STATE_FILE="$CONFIG_HOME/omarchy/input-tweaks.env"
+INPUT_LUA="$CONFIG_HOME/hypr/input.lua"
+MARK_BEGIN="-- >>> omarchy-input-menu (managed) >>>"
+MARK_END="-- <<< omarchy-input-menu (managed) <<<"
+
+# key -> hyprctl keyword option
+declare -A OPT=(
+  [mouse.natural-scroll]="input:natural_scroll"
+  [mouse.accel-profile]="input:accel_profile"
+  [mouse.scroll-factor]="input:scroll_factor"
+  [mouse.sensitivity]="input:sensitivity"
+  [touchpad.natural-scroll]="input:touchpad:natural_scroll"
+  [touchpad.tap-to-click]="input:touchpad:tap-to-click"
+  [touchpad.clickfinger]="input:touchpad:clickfinger_behavior"
+  [touchpad.disable-while-typing]="input:touchpad:disable_while_typing"
+  [touchpad.scroll-factor]="input:touchpad:scroll_factor"
+)
+
+# key -> dotted path under the Lua `input` table
+declare -A LUA=(
+  [mouse.natural-scroll]="natural_scroll"
+  [mouse.accel-profile]="accel_profile"
+  [mouse.scroll-factor]="scroll_factor"
+  [mouse.sensitivity]="sensitivity"
+  [touchpad.natural-scroll]="touchpad.natural_scroll"
+  [touchpad.tap-to-click]="touchpad.tap_to_click"
+  [touchpad.clickfinger]="touchpad.clickfinger_behavior"
+  [touchpad.disable-while-typing]="touchpad.disable_while_typing"
+  [touchpad.scroll-factor]="touchpad.scroll_factor"
+)
+
+# key -> type
+declare -A TYPE=(
+  [mouse.natural-scroll]="bool"
+  [mouse.accel-profile]="enum"
+  [mouse.scroll-factor]="float"
+  [mouse.sensitivity]="float"
+  [touchpad.natural-scroll]="bool"
+  [touchpad.tap-to-click]="bool"
+  [touchpad.clickfinger]="bool"
+  [touchpad.disable-while-typing]="bool"
+  [touchpad.scroll-factor]="float"
+)
+
+ENUM_accel_profile="adaptive flat"
+
+die() { echo "omarchy-input-tweak: $*" >&2; exit 1; }
+
+require_key() {
+  [[ -n "${OPT[$1]:-}" ]] || die "unknown key '$1' (try: omarchy-input-tweak list)"
+}
+
+# ---- value helpers ---------------------------------------------------------
+
+# Normalize a user-supplied value for a key, or fail.
+normalize() {
+  local key="$1" val="$2"
+  case "${TYPE[$key]}" in
+    bool)
+      case "${val,,}" in
+        1|true|on|yes)  echo "true" ;;
+        0|false|off|no) echo "false" ;;
+        *) die "'$key' expects a boolean, got '$val'" ;;
+      esac ;;
+    enum)
+      local opt="${LUA[$key]##*.}" allowed
+      allowed="$(eval "echo \"\$ENUM_${opt}\"")"
+      for a in $allowed; do [[ "${val,,}" == "$a" ]] && { echo "${val,,}"; return; }; done
+      die "'$key' expects one of: $allowed" ;;
+    float)
+      [[ "$val" =~ ^-?[0-9]+(\.[0-9]+)?$ ]] || die "'$key' expects a number, got '$val'"
+      echo "$val" ;;
+  esac
+}
+
+# Current live value from Hyprland, normalized like normalize() output.
+current() {
+  local key="$1" j
+  j="$(hyprctl getoption "${OPT[$key]}" -j 2>/dev/null || echo '{}')"
+  case "${TYPE[$key]}" in
+    bool)  jq -r '.bool // false | if . then "true" else "false" end' <<<"$j" ;;
+    float) jq -r '.float // 0' <<<"$j" ;;
+    enum)
+      local s; s="$(jq -r '.str // ""' <<<"$j")"
+      [[ -z "$s" || "$s" == "[[EMPTY]]" ]] && echo "adaptive" || echo "$s" ;;
+  esac
+}
+
+values_equal() {
+  local type="$1" a="$2" b="$3"
+  if [[ "$type" == "float" ]]; then
+    awk -v a="$a" -v b="$b" 'BEGIN{exit !(sqrt((a-b)^2) < 0.001)}'
+  else
+    [[ "${a,,}" == "${b,,}" ]]
+  fi
+}
+
+# ---- state + input.lua ----------------------------------------------------
+
+load_state() { mkdir -p "$(dirname "$STATE_FILE")"; [[ -f "$STATE_FILE" ]] || : >"$STATE_FILE"; }
+
+state_get() { load_state; sed -n "s/^$(sed 's/[.[\*^$/]/\\&/g' <<<"$1")=//p" "$STATE_FILE" | tail -n1; }
+
+state_set() {
+  load_state
+  local key="$1" val="$2" tmp
+  tmp="$(mktemp)"
+  grep -v -F -- "${key}=" "$STATE_FILE" >"$tmp" 2>/dev/null || true
+  printf '%s=%s\n' "$key" "$val" >>"$tmp"
+  sort -o "$tmp" "$tmp"
+  mv "$tmp" "$STATE_FILE"
+}
+
+state_del() {
+  load_state
+  local tmp; tmp="$(mktemp)"
+  grep -v -F -- "${1}=" "$STATE_FILE" >"$tmp" 2>/dev/null || true
+  mv "$tmp" "$STATE_FILE"
+}
+
+lua_literal() {
+  local key="$1" val="$2"
+  case "${TYPE[$key]}" in
+    bool|float) echo "$val" ;;
+    enum)       printf '"%s"' "$val" ;;
+  esac
+}
+
+# Rebuild the managed block inside input.lua from the state file.
+regen_lua() {
+  load_state
+  [[ -f "$INPUT_LUA" ]] || die "not found: $INPUT_LUA"
+
+  local root_lines=() tp_lines=()
+  while IFS='=' read -r key val; do
+    [[ -n "$key" && -n "${OPT[$key]:-}" ]] || continue
+    local path="${LUA[$key]}" lit; lit="$(lua_literal "$key" "$val")"
+    if [[ "$path" == touchpad.* ]]; then
+      tp_lines+=("      ${path#touchpad.} = ${lit},")
+    else
+      root_lines+=("    ${path} = ${lit},")
+    fi
+  done < <(sort "$STATE_FILE")
+
+  local block=""
+  if ((${#root_lines[@]} + ${#tp_lines[@]})); then
+    block+="$MARK_BEGIN"$'\n'
+    block+="-- Generated by omarchy-input-tweak. Edit via the \"Mouse & Touchpad\" menu"$'\n'
+    block+="-- (Super, then search \"Mouse\") or \`omarchy-input-tweak set <key> <value>\`."$'\n'
+    block+="-- Manual edits inside these markers are overwritten."$'\n'
+    block+="hl.config({"$'\n'
+    block+="  input = {"$'\n'
+    ((${#root_lines[@]})) && block+="$(printf '%s\n' "${root_lines[@]}")"$'\n'
+    if ((${#tp_lines[@]})); then
+      block+="    touchpad = {"$'\n'
+      block+="$(printf '%s\n' "${tp_lines[@]}")"$'\n'
+      block+="    },"$'\n'
+    fi
+    block+="  },"$'\n'
+    block+="})"$'\n'
+    block+="$MARK_END"
+  fi
+
+  local tmp; tmp="$(mktemp)"
+  # Drop any existing managed block (and one trailing blank line).
+  awk -v b="$MARK_BEGIN" -v e="$MARK_END" '
+    $0 == b { skip=1; next }
+    skip && $0 == e { skip=0; blank=1; next }
+    skip { next }
+    blank && $0 == "" { blank=0; next }
+    { blank=0; print }
+  ' "$INPUT_LUA" >"$tmp"
+
+  # Collapse trailing blank lines (command substitution strips them) so the
+  # managed block always sits exactly one blank line below your own config.
+  local body; body="$(cat "$tmp")"
+  printf '%s\n' "$body" >"$tmp"
+
+  if [[ -n "$block" ]]; then
+    printf '\n%s\n' "$block" >>"$tmp"
+  fi
+  mv "$tmp" "$INPUT_LUA"
+}
+
+reload_hypr() { hyprctl reload >/dev/null 2>&1 || true; }
+
+apply_live() {
+  local key="$1" val="$2"
+  hyprctl keyword "${OPT[$key]}" "$val" >/dev/null 2>&1 || true
+}
+
+# ---- commands ------------------------------------------------------------
+
+cmd_get() { require_key "$1"; current "$1"; }
+
+cmd_is() {
+  require_key "$1"
+  local want; want="$(normalize "$1" "$2")"
+  values_equal "${TYPE[$1]}" "$(current "$1")" "$want"
+}
+
+cmd_set() {
+  require_key "$1"
+  local key="$1" val; val="$(normalize "$1" "$2")"
+  apply_live "$key" "$val"
+  state_set "$key" "$val"
+  regen_lua
+  reload_hypr
+  notify "$key set to $val"
+}
+
+cmd_toggle() {
+  require_key "$1"
+  [[ "${TYPE[$1]}" == "bool" ]] || die "'$1' is not a boolean; use set/cycle"
+  local now; now="$(current "$1")"
+  [[ "$now" == "true" ]] && cmd_set "$1" "false" || cmd_set "$1" "true"
+}
+
+cmd_cycle() {
+  require_key "$1"
+  [[ "${TYPE[$1]}" == "enum" ]] || die "'$1' is not an enum; use set/toggle"
+  local opt="${LUA[$1]##*.}" allowed now next=""
+  allowed="$(eval "echo \"\$ENUM_${opt}\"")"
+  now="$(current "$1")"
+  local first="" prev=""
+  for a in $allowed; do
+    [[ -z "$first" ]] && first="$a"
+    [[ "$prev" == "$now" ]] && next="$a"
+    prev="$a"
+  done
+  [[ -z "$next" ]] && next="$first"
+  cmd_set "$1" "$next"
+}
+
+cmd_reset() {
+  if [[ "${1:-}" == "--all" ]]; then
+    : >"$STATE_FILE"
+  else
+    require_key "$1"; state_del "$1"
+  fi
+  regen_lua
+  reload_hypr
+  notify "input tweaks reset"
+}
+
+cmd_list() {
+  printf '%-30s %-9s %-12s %s\n' KEY TYPE CURRENT PERSISTED
+  local key
+  for key in $(printf '%s\n' "${!OPT[@]}" | sort); do
+    local persisted; persisted="$(state_get "$key")"
+    printf '%-30s %-9s %-12s %s\n' \
+      "$key" "${TYPE[$key]}" "$(current "$key")" "${persisted:--}"
+  done
+}
+
+cmd_json() {
+  local key first=1
+  printf '{"touchpad_present":%s,"values":{' "$(touchpad_present && echo true || echo false)"
+  for key in $(printf '%s\n' "${!OPT[@]}" | sort); do
+    ((first)) && first=0 || printf ','
+    printf '"%s":"%s"' "$key" "$(current "$key")"
+  done
+  printf '}}\n'
+}
+
+touchpad_present() {
+  command -v omarchy-hw-touchpad >/dev/null 2>&1 && omarchy-hw-touchpad >/dev/null 2>&1 && return 0
+  hyprctl devices -j 2>/dev/null \
+    | jq -e '[.mice[]?.name] | map(ascii_downcase) | any(test("touch ?pad|track ?pad"))' >/dev/null 2>&1
+}
+
+notify() {
+  command -v notify-send >/dev/null 2>&1 && notify-send -a "Mouse & Touchpad" -t 1500 "$1" || true
+}
+
+main() {
+  local cmd="${1:-}"; shift || true
+  case "$cmd" in
+    get)    [[ $# -eq 1 ]] || die "usage: get <key>";        cmd_get "$@" ;;
+    is)     [[ $# -eq 2 ]] || die "usage: is <key> <value>"; cmd_is "$@" ;;
+    set)    [[ $# -eq 2 ]] || die "usage: set <key> <value>";cmd_set "$@" ;;
+    toggle) [[ $# -eq 1 ]] || die "usage: toggle <key>";     cmd_toggle "$@" ;;
+    cycle)  [[ $# -eq 1 ]] || die "usage: cycle <key>";      cmd_cycle "$@" ;;
+    reset)  [[ $# -ge 1 ]] || die "usage: reset <key>|--all";cmd_reset "$@" ;;
+    list)   cmd_list ;;
+    json)   cmd_json ;;
+    regen)  regen_lua ;;
+    ''|-h|--help) sed -n '2,40p' "$0" | sed 's/^# \{0,1\}//' ;;
+    *) die "unknown command '$cmd'" ;;
+  esac
+}
+
+main "$@"

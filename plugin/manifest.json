@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "sean.input-tweaks",
+  "name": "Mouse & Touchpad",
+  "version": "1.0.0",
+  "author": "Sean",
+  "license": "MIT",
+  "description": "Mouse and touchpad settings — natural scroll, acceleration, scroll speed, tap-to-click — in a bar popup. Backed by the omarchy-input-tweak CLI.",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "Panel.qml" },
+  "barWidget": {
+    "displayName": "Mouse & Touchpad",
+    "description": "Natural scroll, pointer acceleration, scroll speed, tap-to-click.",
+    "category": "System",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

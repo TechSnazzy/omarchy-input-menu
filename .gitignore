@@ -1,0 +1,136 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# omarchy-input-menu — .gitignore
+#
+# This repo should only ever contain: shell scripts, QML, JSONC, Markdown,
+# the LICENSE, and docs/ images. Nothing here reads or writes secrets, but
+# this list is deliberately defensive — it blocks the usual ways a private
+# file sneaks into a commit.
+# ─────────────────────────────────────────────────────────────────────────────
+
+# ---- Secrets / credentials / environment --------------------------------
+.env
+.env.*
+*.env
+!*.env.example
+env/
+.envrc
+.direnv/
+secrets/
+secrets.*
+*.secret
+*.secrets
+credentials
+credentials.*
+.netrc
+.pgpass
+.htpasswd
+
+# Keys and certificates
+*.pem
+*.key
+*.crt
+*.cer
+*.der
+*.p12
+*.pfx
+*.keystore
+*.jks
+*.asc
+*.gpg
+id_rsa*
+id_ed25519*
+id_ecdsa*
+id_dsa*
+*.ppk
+known_hosts
+
+# Cloud / API / token files
+.aws/
+.gcloud/
+.azure/
+.npmrc
+.pypirc
+*.token
+*_token
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+
+# ---- AI assistant / editor local files ---------------------------------
+# Local assistant state and instructions — never publish.
+.claude/
+.claude.json
+.claude.json.*
+CLAUDE.local.md
+.cursor/
+.cursorrules
+.cursorignore
+.aider*
+.continue/
+.windsurfrules
+.github/copilot-instructions.md
+.codeium/
+.serena/
+GEMINI.md
+.gemini/
+
+# CLAUDE.md is project-scoped instructions; keep it local by default.
+# If you ever want to publish it, `git add -f CLAUDE.md`.
+CLAUDE.md
+
+# ---- Editor / IDE ------------------------------------------------------
+.vscode/
+.idea/
+*.iml
+*.swp
+*.swo
+*.swn
+.*.swp
+*~
+*.sublime-workspace
+*.sublime-project
+.netrwhist
+.nvim*
+tags
+.tags
+
+# ---- OS cruft ---------------------------------------------------------
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+.fseventsd
+.AppleDouble
+.LSOverride
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+.directory
+.Trash-*
+
+# ---- Backups / scratch / logs --------------------------------------
+*.bak
+*.bak.*
+*.orig
+*.rej
+*.tmp
+*.temp
+*.old
+*.log
+*.pid
+*.seed
+*.out
+core
+core.*
+*.stackdump
+/scratch/
+/tmp/
+/.tmp/
+
+# ---- Local-only overrides -------------------------------------------
+*.local
+local.*
+config.local.*
