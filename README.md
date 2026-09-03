@@ -44,8 +44,8 @@ rest of your config alone.
 ## Install
 
 ```sh
-git clone https://github.com/<you>/omarchy-input-menu.git ~/Development/omarchy-input-menu
-cd ~/Development/omarchy-input-menu
+git clone https://github.com/<you>/omarchy-input-menu.git ~/Projects/omarchy-input-menu
+cd ~/Projects/omarchy-input-menu
 ./install.sh                 # bar widget + Super-menu submenu + CLI
 ```
 
